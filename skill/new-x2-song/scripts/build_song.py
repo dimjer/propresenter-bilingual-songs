@@ -76,14 +76,14 @@ def rtf_body(lines, ua):
 
 def main(spec_path, out_path):
     spec = json.load(open(spec_path, encoding='utf-8'))
-    tpl_bytes = open(os.path.join(TPL, 'x2_template.pro'), 'rb').read()
+    tpl_bytes = open(os.path.join(TPL, 'x2_template.tpl'), 'rb').read()
     tpl_top = parse(tpl_bytes)
     tpl_cue = [r for f, w, r in tpl_top if f == 13][0]
     tpl_group = [r for f, w, r in tpl_top if f == 12][0]
     colors = json.load(open(os.path.join(TPL, 'group_colors.json'), encoding='utf-8'))
 
     x2 = layout_of(tpl_cue)
-    x1 = layout_of(cues_of(os.path.join(TPL, 'x1_reference.pro'))[0])
+    x1 = layout_of(cues_of(os.path.join(TPL, 'x1_reference.tpl'))[0])
     hdr = {L: rtf_header(get_path(element(tpl_cue, L), [(13, 0), (5, 0)]), L == UA)
            for L in (EN, UA)}
 

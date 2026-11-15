@@ -27,9 +27,35 @@ and position, so nothing ProPresenter needs gets lost.
 ## Requirements
 
 - macOS with **ProPresenter 7**
-- **Python 3** (comes with macOS developer tools; no extra packages)
+- **Python 3** (comes with macOS developer tools). Building needs no extra packages; the
+  import/compare scripts install their own (`loro`, `pyobjc`) into a private `.venv` on first run
 - optional: **Claude Code**, to just say "add this song" in chat
 - the look uses the font **Stolzl Medium**; without it ProPresenter substitutes another font
+
+## New in ProPresenter (tested on 22.0.1): songs live in a database
+
+Newer ProPresenter versions moved every presentation into an internal database
+(`Workspaces/<id>/DocumentStore/workspace-v1.sqlite3`). The library folder is **no longer read**:
+copying a `.pro` file there does nothing, and edits made in ProPresenter never reach the files
+on disk. The only way in is **File → Import**. The skill now handles this end to end:
+
+1. **Build**: lyrics → JSON spec → `.pro` file (`build_song.py`, unchanged).
+2. **Compare**: `library_song.py` reads the song as ProPresenter has it *right now* straight from
+   its database (read-only) and diffs it against the spec: groups, order, every UA/EN line.
+3. **Import / replace**: `import_song.py` drives ProPresenter's UI (File → Import → File…, picks
+   the library, confirms) and checks the database after every step. With `--replace` it swaps
+   an outdated song: ProPresenter imports a same-name song as `<name>-1`, so the script deletes the
+   old one (only if the confirmation names exactly that song) and renames the new one back.
+
+**The rule: content wins, not the name.** A song with the same name already in ProPresenter
+proves nothing. It may be an older version that's missing a bridge. Whenever you give lyrics,
+Claude compares the content and replaces the song if anything differs, then compares again
+until it says `SAME as spec`.
+
+Needs: **Accessibility** permission for the app Claude runs in (System Settings → Privacy &
+Security → Accessibility). The script uses the Russian ProPresenter interface labels; for
+another language, edit the `UI` dict at the top of `import_song.py`. The scripts never write
+to the database.
 
 ## Option A — use it as a Claude Code skill
 
@@ -37,15 +63,16 @@ and position, so nothing ProPresenter needs gets lost.
    `.claude/skills/new-x2-song/`:
 
    ```
-   ~/Library/Application Support/RenewedVision/ProPresenter/UserWorkspaces/ProPresenter/Libraries/<your library>/.claude/skills/new-x2-song/
+   ~/Library/Application Support/RenewedVision/ProPresenter/Workspaces/<workspace id>/Libraries/<your library>/.claude/skills/new-x2-song/
    ```
 
    (Finder hides `.claude`: press **Cmd + Shift + .** to show hidden folders.)
 2. Open Claude Code in that library folder.
 3. Ask: *"Add a new song: …"* and paste the lyrics, or run `/new-x2-song`.
 
-Claude splits the lyrics into slides, builds the file, checks it, and copies it into the
-library — but only after you close ProPresenter (it rewrites files in its library while open).
+Claude splits the lyrics into slides, builds the file, checks it, compares it with what
+ProPresenter already has, and imports or replaces the song in ProPresenter for you.
+Or give it lyrics files (e.g. `.docx`) and say *"these are today's songs"*.
 
 ## Option B — plain Python
 
@@ -70,7 +97,9 @@ python3 skill/new-x2-song/scripts/build_song.py examples/example_song.json "Exam
 python3 skill/new-x2-song/scripts/inspect_song.py "Example Song_x2.pro"
 ```
 
-Close ProPresenter, copy the `.pro` file into your library folder, and open ProPresenter again.
+Then in ProPresenter: **File → Import → File…**, choose the `.pro`, pick your library. Or run
+`python3 skill/new-x2-song/scripts/import_song.py "Example Song_x2.pro"` with the skill placed
+inside your library folder (see Option A), so it knows which library to use.
 
 ## Use your own design
 
@@ -87,7 +116,10 @@ protobuf field map. Two pitfalls we hit, so you don't have to:
 
 - each slide needs its **own base-slide ID**, otherwise ProPresenter shows the same
   preview thumbnail for every slide (live output is still correct, which makes it confusing);
-- **close ProPresenter** before writing into its library, or it may overwrite your file.
+- newer ProPresenter ignores the library folder; songs get in only through **File → Import**
+  (`open -a ProPresenter song.pro` doesn't import, and the network API has no import call);
+- importing a name that already exists silently creates `<name>-1` and keeps the old song, so
+  "the song is there" can mean "an old version is there". Compare the content.
 
 ## Related projects
 
@@ -118,8 +150,10 @@ Yes. "UA" is simply the primary language and "EN" the secondary one — any pair
 **Do I need Claude?** No. Claude Code makes it conversational ("add this song"), but the
 Python scripts work on their own with no extra packages.
 
-**Is it safe for my library?** It only adds new files and refuses to write while ProPresenter
-is open. Still, back up your library first.
+**Is it safe for my library?** The scripts only *read* ProPresenter's database; all changes go
+through ProPresenter's own Import / Delete / Rename. A song is deleted only during `--replace`,
+after the new version has been imported and only if the confirmation dialog names exactly that
+song. Still, back up your library first.
 
 ## Author
 
@@ -155,13 +189,19 @@ is open. Still, back up your library first.
 
 1. Скопіюйте папку `skill/new-x2-song/` у свою бібліотеку ProPresenter як
    `.claude/skills/new-x2-song/`
-   (`~/Library/Application Support/RenewedVision/ProPresenter/UserWorkspaces/ProPresenter/Libraries/<ваша бібліотека>/`).
+   (`~/Library/Application Support/RenewedVision/ProPresenter/Workspaces/<id>/Libraries/<ваша бібліотека>/`).
    Приховані папки у Finder: **Cmd + Shift + .**
 2. Відкрийте Claude Code у папці бібліотеки.
 3. Напишіть: *«Запиши нову пісню: …»* і вставте текст, або `/new-x2-song`.
 
-Claude розіб'є текст на слайди, збере файл, перевірить його і покладе в бібліотеку —
-тільки коли ProPresenter закритий (відкритий ProPresenter може перезаписати файл).
+Claude розіб'є текст на слайди, збере файл, перевірить його, порівняє з тим, що вже є в
+ProPresenter, і сам імпортує або замінить пісню.
+
+**Нові версії ProPresenter** зберігають пісні у внутрішній базі й не читають папку бібліотеки.
+Тому пісня потрапляє туди лише через **Файл → Імпорт**, і скрипт `import_song.py` робить це сам.
+Головне правило: **важить зміст, а не назва**. Якщо пісня з такою назвою вже є, Claude
+порівнює текст (`library_song.py --compare`) і, якщо щось відрізняється, замінює пісню повністю
+(`import_song.py --replace`). Потрібен дозвіл «Універсальний доступ» для Terminal / VS Code.
 
 ### Без Claude
 
@@ -171,7 +211,7 @@ Claude розіб'є текст на слайди, збере файл, пере
 python3 skill/new-x2-song/scripts/build_song.py examples/example_song.json "Example Song_x2.pro"
 ```
 
-Закрийте ProPresenter, скопіюйте `.pro` у папку бібліотеки, відкрийте ProPresenter.
+Потім у ProPresenter: **Файл → Імпорт → Файл…**, виберіть `.pro` і бібліотеку.
 
 ### Свій дизайн
 
@@ -194,6 +234,21 @@ python3 skill/new-x2-song/scripts/build_song.py examples/example_song.json "Exam
 Установка — как в разделе «Option A» выше: папку `skill/new-x2-song/` скопировать в
 `.claude/skills/` внутри библиотеки ProPresenter.
 
+**Как это работает в новых версиях ProPresenter.** Песни теперь хранятся во внутренней базе,
+папку библиотеки ProPresenter не читает, и песня попадает туда только через **Файл → Импорт**.
+Скилл делает всё сам:
+1. собирает песню из текста (`build_song.py`);
+2. читает из базы ProPresenter (только чтение), что там сейчас, и сравнивает по группам и
+   строкам (`library_song.py --compare`);
+3. импортирует новую песню или, если текст отличается, заменяет старую целиком
+   (`import_song.py --replace`: импорт, удаление старой с проверкой названия, переименование);
+4. сравнивает ещё раз, пока не будет `SAME as spec`.
+
+Правило: **совпадение названия ничего не значит, сверяется содержимое.** Под тем же названием
+может лежать старая версия без бриджа. Нужен доступ «Универсальный доступ» (Accessibility) для
+Terminal / VS Code. Названия меню — русский интерфейс ProPresenter (словарь `UI` в
+`import_song.py`).
+
 ---
 
 ## Nederlands
@@ -202,4 +257,6 @@ python3 skill/new-x2-song/scripts/build_song.py examples/example_song.json "Exam
 en de Engelse vertaling, automatisch gemaakt van gewone songteksten. Een Claude Code-skill en
 Python-script voor het mediateam van de kerk: plak de tekst en de vertaling en krijg een kant-en-klaar
 `.pro`-lied met groepen (couplet, refrein, brug) en de juiste lay-out per dia.
-Installatie: zie "Option A" hierboven. Перед використанням зробіть резервну копію бібліотеки.
+Installatie: zie "Option A" hierboven. Nieuwere ProPresenter-versies bewaren liederen in een
+interne database; de skill importeert ze via **Bestand → Importeren**, vergelijkt de inhoud met
+de bron en vervangt een verouderd lied. Maak eerst een back-up van je bibliotheek.

@@ -1,6 +1,6 @@
 ---
 name: new-x2-song
-description: Create a brand-new bilingual (Ukrainian + English) ProPresenter 7 song file ("<title>_x2.pro") from lyrics — use when the user asks to add/write/make a new song ("запиши пісню", "створи пісню", "запиши песню", "новая песня", "add a song"), or to inspect/check an _x2 .pro file's slides and text.
+description: Create or update a bilingual (Ukrainian + English) ProPresenter 7 song ("<title>_x2") from lyrics and import it into ProPresenter — use when the user asks to add/write/make a song ("запиши пісню", "створи пісню", "запиши песню", "новая песня", "add a song"), gives lyrics files (docx etc.), asks whether a song in ProPresenter matches its lyrics, or to inspect an _x2 .pro file's slides and text.
 ---
 
 # New bilingual `_x2` song
@@ -10,10 +10,41 @@ Each slide has a big **UA** text (primary, on a black bar) and a smaller **EN** 
 `scripts/build_song.py` builds such a file from a JSON spec by cloning a known-good slide
 from `templates/`; never hand-edit protobuf.
 
-Paths below are relative to this skill's folder. The target is the user's ProPresenter
-library folder, usually
-`~/Library/Application Support/RenewedVision/ProPresenter/UserWorkspaces/ProPresenter/Libraries/<Library name>/`.
-If unsure which library, `ls` that `Libraries/` folder and ask the user.
+Paths below are relative to this skill's folder. Install the skill inside the ProPresenter
+library folder it should add songs to, as `<library>/.claude/skills/new-x2-song/`; the scripts
+find the library name and ProPresenter's database from that location:
+`~/Library/Application Support/RenewedVision/ProPresenter/Workspaces/<workspace id>/Libraries/<Library name>/`.
+
+**Current ProPresenter keeps songs in its own database**
+(`Workspaces/<id>/DocumentStore/workspace-v1.sqlite3`, Loro CRDT snapshots). It no longer reads
+or writes `.pro` files in the library folder, so copying a file there does nothing. Songs get in
+only through File → Import, which `scripts/import_song.py` drives. **Never write to that
+database**; the scripts only read it. Templates are `.tpl` so ProPresenter never imports them.
+
+## 0. The rule: the source text wins, not the name
+
+When the user gives lyrics (text, docx, several files), **every song goes through steps 1–4**,
+even if a song with that name is already in ProPresenter. A matching name proves nothing: an
+older version may sit under the same name (ProPresenter also silently imports a same-name song
+as `<name>-1` and keeps the old one), and a missing bridge then shows up only live. So:
+
+1. Build the spec from the source (steps 1–3).
+2. Find the song in ProPresenter (it may be under the EN or UA title, in another library):
+   ```bash
+   python3 scripts/library_song.py --find "<EN title>"   # and again with the UA title
+   ```
+3. Compare what ProPresenter has with the spec:
+   ```bash
+   python3 scripts/library_song.py "<name as found>" --compare <tmp>/spec.json
+   ```
+   `SAME as spec` → nothing to do, say so. `DIFFERENT` → show the user the diff
+   (missing groups/slides, changed lines) and **replace the whole song** with the build
+   (step 4, `--replace`), so it ends up exactly as the source. Don't patch single slides.
+   If the song is in another library or under another name, ask before touching it.
+4. Report per song: added / replaced (with what changed) / already identical.
+
+`library_song.py "<name>"` alone prints the song as ProPresenter has it now.
+`inspect_song.py` reads `.pro` files on disk (your builds), not what ProPresenter shows.
 
 ## 1. Get the lyrics
 
@@ -29,7 +60,7 @@ If unsure which library, `ls` that `Libraries/` folder and ask the user.
 - Repeats ("Chorus x2") are **not** duplicated — each section is one group; the operator
   replays it live.
 - Group names: use standard English names so colors are consistent:
-  `Intro, Verse 1..4, PreChorus, Chorus, Chorus 1, Chorus 2, Bridge, Bridge 1..3,
+  `Intro, Verse 1..4, PreChorus, PreChorus 1..2, Chorus, Chorus 1, Chorus 2, Bridge, Bridge 1..3,
   Interlude, Tag, Vamp, Ending, Outro` (colors in `templates/group_colors.json`).
 - A slide with empty `ua` and `en` is an instrumental slide — it still shows the empty
   black bar. Ask the user before adding one.
@@ -60,14 +91,40 @@ python3 scripts/inspect_song.py "<tmp>/<title>_x2.pro"
 Check the inspect output: every slide's UA/EN text is right, `[X1]`/`[X2]` matches the line
 count, no `MISSING` or `duplicate slide ids` warning.
 
-## 4. Install into the library
+## 4. Import into ProPresenter
 
-1. `pgrep -x ProPresenter` — if it prints anything, **stop and ask the user to close
-   ProPresenter**. While open it watches the library folder and can overwrite/mutate files.
-2. Don't overwrite an existing song without asking (`ls` the target name first).
-3. Copy the file into the library folder, wait a few seconds, then run `inspect_song.py`
-   on the installed copy to confirm it wasn't changed.
-4. Tell the user to open ProPresenter and check the song.
+1. Put the built file in an `Импорт/` (import) folder inside the library folder and run
+   `inspect_song.py` on it. File name = song name (`<title>_x2.pro`); when replacing, exactly
+   the name ProPresenter shows.
+2. Tell the user the script takes over keyboard and mouse for ~10–15 s per song (don't type
+   meanwhile), then:
+   ```bash
+   python3 scripts/import_song.py "<library>/Импорт/<file>.pro" [more.pro ...]            # new songs
+   python3 scripts/import_song.py --replace "<library>/Импорт/<file>.pro" [more.pro ...]  # DIFFERENT songs
+   ```
+   It launches ProPresenter if needed, clicks File → Import → File…, pastes the path into the
+   open panel (Cmd+Shift+G), chooses this library in the "Import presentation" dialog and,
+   after every step, checks ProPresenter's database (read-only). Prints `OK added <name>` /
+   `OK replaced <name>`.
+   - Without `--replace` it refuses a name that already exists (nothing changes).
+   - `--replace`: the new song arrives as `<name>-1`; the script checks it, deletes the old
+     song (Edit → Delete, pressing Delete only if the confirmation names exactly that song)
+     and renames `<name>-1` back to `<name>`. Manual tweaks on the old song are lost, and
+     playlists that held it may need the song added again — tell the user.
+   - Then run `library_song.py "<name>" --compare <spec>` again: it must say `SAME as spec`.
+   - Needs **Accessibility** permission for the app Claude runs in (Terminal / VS Code):
+     System Settings → Privacy & Security → Accessibility.
+   - The menu and button labels are in the `UI` dict at the top of `import_song.py` (Russian
+     ProPresenter interface). For another interface language, change them there.
+   - Fallback: the user drags the file from `Импорт/` onto the library in ProPresenter.
+     `open -a ProPresenter file.pro` does not import, and the network API has no import call.
+3. After `OK`, delete the file from `Импорт/` (ProPresenter keeps its own copy).
+4. `--compare` checks group names, order and text only, so the user's layout tweaks in
+   ProPresenter never trigger a replace.
+
+`library_song.py` and `import_song.py` run themselves in `.venv` in this skill folder, created
+on first run with `loro` (reads the database) and `pyobjc-framework-ApplicationServices`
+(drives the UI); see `scripts/_env.py`.
 
 ## How the file works (for debugging)
 
@@ -86,6 +143,6 @@ count, no `MISSING` or `duplicate slide ids` warning.
   trailing space). Two lines are joined with a backslash + newline (`"\\\n"`).
 - Layout geometry on a 1920×1080 canvas (Y / height): X1 — EN 859.6/97, UA 483.5/113,
   bar 439.3/201.4; X2 — EN 812.6/191, UA 428.5/223, bar 393.1/293.8.
-- `templates/x2_template.pro` (slide template + X2 geometry) and `templates/x1_reference.pro`
+- `templates/x2_template.tpl` (slide template + X2 geometry) and `templates/x1_reference.tpl`
   (X1 geometry) are one-slide placeholder files. To use your own look, replace them with a
   one-slide song designed in ProPresenter with the same 3 layers (EN text, UA text, bar).
