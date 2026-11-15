@@ -15,8 +15,9 @@ You give the lyrics, you get a ready `.pro` file in your ProPresenter library:
 
 - every slide has the **Ukrainian** text (big, on a black bar) and the **English** text
   (smaller, below);
-- slides with **2 lines** get a tall bar (layout **X2**), slides with **1 line** a short bar
-  (layout **X1**) — chosen automatically per slide;
+- one bar height for the whole song, so it never jumps between slides: if any slide has
+  **2 lines**, every slide gets the tall bar (layout **X2**); if all slides are **1 line**,
+  all get the short bar (layout **X1**) — chosen automatically;
 - sections become ProPresenter groups (`Verse 1`, `Chorus`, `Bridge`, …) with consistent colors;
 - slide previews and live output work right away.
 
@@ -174,7 +175,8 @@ song. Still, back up your library first.
 
 - на кожному слайді **український** текст (великий, на чорній плашці) і **англійський**
   (менший, знизу);
-- слайд із **2 рядками** отримує високу плашку (макет **X2**), з **1 рядком** — низьку (**X1**);
+- одна висота плашки на всю пісню, щоб вона не стрибала між слайдами: якщо хоч один слайд
+  має **2 рядки** — усі слайди з високою плашкою (макет **X2**), якщо всі по **1 рядку** — усі з низькою (**X1**);
 - частини пісні стають групами ProPresenter (`Verse 1`, `Chorus`, `Bridge`…) з однаковими кольорами;
 - прев'ю слайдів і вивід на екран працюють одразу.
 
@@ -230,7 +232,8 @@ python3 skill/new-x2-song/scripts/build_song.py examples/example_song.json "Exam
 **Двуязычные песни для ProPresenter 7** — украинский (или любой основной язык) и английский
 перевод на каждом слайде, из обычного текста песни. Скилл для Claude Code и скрипт на Python
 для медиа-служения церкви: вставляете текст и перевод — получаете готовую песню `.pro` с
-группами (куплет, припев, бридж) и правильной раскладкой: 1 строка — макет X1, 2 строки — X2.
+группами (куплет, припев, бридж) и правильной раскладкой: если хоть один слайд в 2 строки — вся песня на макете X2, если все
+слайды в 1 строку — вся на X1 (плашка не дёргается при переключении).
 Установка — как в разделе «Option A» выше: папку `skill/new-x2-song/` скопировать в
 `.claude/skills/` внутри библиотеки ProPresenter.
 
@@ -256,7 +259,8 @@ Terminal / VS Code. Названия меню — русский интерфе�
 **Tweetalige liedteksten voor ProPresenter 7** — op elke dia de hoofdtaal (bijv. Oekraïens)
 en de Engelse vertaling, automatisch gemaakt van gewone songteksten. Een Claude Code-skill en
 Python-script voor het mediateam van de kerk: plak de tekst en de vertaling en krijg een kant-en-klaar
-`.pro`-lied met groepen (couplet, refrein, brug) en de juiste lay-out per dia.
+`.pro`-lied met groepen (couplet, refrein, brug) en één lay-out voor het hele lied: heeft één dia 2 regels, dan krijgen alle dia's de hoge
+balk (X2), anders allemaal de lage (X1) — zo verspringt de balk niet tijdens het wisselen.
 Installatie: zie "Option A" hierboven. Nieuwere ProPresenter-versies bewaren liederen in een
 interne database; de skill importeert ze via **Bestand → Importeren**, vergelijkt de inhoud met
 de bron en vervangt een verouderd lied. Maak eerst een back-up van je bibliotheek.

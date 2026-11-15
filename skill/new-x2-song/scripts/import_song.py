@@ -118,11 +118,24 @@ def library_table():
                 if any(nfc(attr(x, 'AXValue') or '') == nfc(LIBRARY) for x in walk(r))), None)
     if row is None:
         raise RuntimeError(f'Library {LIBRARY} not found in the sidebar')
-    if not attr(row, 'AXSelected'):
-        AX.AXUIElementSetAttributeValue(outline, 'AXSelectedRows', [row])
-        time.sleep(1)
-        win = main_window()
+    # A real click: setting AXSelectedRows does not switch the main view away from
+    # a selected playlist, and then the only table is the playlist's
+    cell = next(e for e in walk(row) if nfc(attr(e, 'AXValue') or '') == nfc(LIBRARY))
+    click(cell)
+    time.sleep(1.5)
+    win = main_window()
     return next(e for e in walk(win) if attr(e, 'AXRole') == 'AXTable')
+
+
+def click(e):
+    """Left-click the middle of an accessibility element with real mouse events."""
+    import Quartz as Q
+    _, p = AX.AXValueGetValue(attr(e, 'AXPosition'), AX.kAXValueCGPointType, None)
+    _, s = AX.AXValueGetValue(attr(e, 'AXSize'), AX.kAXValueCGSizeType, None)
+    pt = (p.x + s.width / 2, p.y + s.height / 2)
+    for t in (Q.kCGEventLeftMouseDown, Q.kCGEventLeftMouseUp):
+        Q.CGEventPost(Q.kCGHIDEventTap, Q.CGEventCreateMouseEvent(None, t, pt, Q.kCGMouseButtonLeft))
+        time.sleep(0.1)
 
 
 def name_field(table, name):
@@ -165,14 +178,49 @@ def delete_song(name):
 
 
 def rename_song(old, new):
-    _, field = name_field(library_table(), old)
-    AX.AXUIElementSetAttributeValue(field, 'AXFocused', True)
+    # The cell itself can't be set any more, so edit it like a user: scroll the row
+    # into view, click it, Return opens the name editor, set its text, Return
+    table = library_table()
+    scroll_into_view(table, old)
+    _, field = name_field(table, old)
+    click(field)
+    time.sleep(1.0)
+    osa('tell application "System Events" to key code 36')  # Return opens the name editor
+    time.sleep(1.0)
+    editor = attr(AX.AXUIElementCreateSystemWide(), 'AXFocusedUIElement')
+    if nfc(attr(editor, 'AXValue') or '') != nfc(old):
+        raise RuntimeError(f'Could not open the name editor for "{old}"')
+    # returns -25205 but does change the editor's text
+    AX.AXUIElementSetAttributeValue(editor, 'AXValue', new)
     time.sleep(0.3)
-    AX.AXUIElementSetAttributeValue(field, 'AXValue', new)
-    time.sleep(0.3)
-    AX.AXUIElementPerformAction(field, 'AXConfirm')
+    if nfc(attr(editor, 'AXValue') or '') != nfc(new):
+        raise RuntimeError(f'Could not type the new name for "{old}"')
+    osa('tell application "System Events" to key code 36')
     if not wait_for(lambda: nfc(new) in library_docs() and nfc(old) not in library_docs(), 15):
         raise RuntimeError(f'Rename "{old}" -> "{new}" did not happen')
+
+
+def scroll_into_view(table, name):
+    """Mouse-wheel the song list until the row named `name` is on screen."""
+    import Quartz as Q
+
+    def geo(e):
+        _, p = AX.AXValueGetValue(attr(e, 'AXPosition'), AX.kAXValueCGPointType, None)
+        _, s = AX.AXValueGetValue(attr(e, 'AXSize'), AX.kAXValueCGSizeType, None)
+        return p, s
+    sp, ss = geo(attr(table, 'AXParent'))
+    Q.CGEventPost(Q.kCGHIDEventTap, Q.CGEventCreateMouseEvent(
+        None, Q.kCGEventMouseMoved, (sp.x + ss.width / 2, sp.y + ss.height / 2), 0))
+    time.sleep(0.2)
+    for _ in range(200):
+        p, _ = geo(name_field(table, name)[1])
+        if sp.y + 20 < p.y < sp.y + ss.height - 40:
+            return
+        d = -5 if p.y > sp.y + ss.height / 2 else 5
+        Q.CGEventPost(Q.kCGHIDEventTap,
+                      Q.CGEventCreateScrollWheelEvent(None, Q.kCGScrollEventUnitLine, 1, d))
+        time.sleep(0.1)
+    raise RuntimeError(f'Could not scroll "{name}" into view')
 
 
 # --- Import ---

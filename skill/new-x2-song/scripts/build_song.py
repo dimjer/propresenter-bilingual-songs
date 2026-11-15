@@ -15,7 +15,8 @@ Spec:
   ]
 }
 
-Layout per slide: 2+ UA lines -> theme "Песни X2", otherwise "Песни X1".
+Layout is one for the whole song (the bar must not jump between slides):
+if any slide has 2+ lines (UA or EN) -> every slide uses "Песни X2", otherwise all "Песни X1".
 """
 import json
 import os
@@ -87,13 +88,16 @@ def main(spec_path, out_path):
     hdr = {L: rtf_header(get_path(element(tpl_cue, L), [(13, 0), (5, 0)]), L == UA)
            for L in (EN, UA)}
 
+    slides = [sl for g in spec['groups'] for sl in g['slides']]
+    tall = any(max(len(sl.get('ua', [])), len(sl.get('en', []))) >= 2 for sl in slides)
+    bounds, rect_id = x2 if tall else x1
+
     groups, cues, n = [], [], 0
     for gi, g in enumerate(spec['groups']):
         cue_ids = []
         for sl in g['slides']:
             n += 1
             ua, en = sl.get('ua', []), sl.get('en', [])
-            bounds, rect_id = x2 if len(ua) >= 2 else x1
             c = tpl_cue
             cid = new_id()
             c = set_path(c, [(1, 0), (1, 0)], cid)

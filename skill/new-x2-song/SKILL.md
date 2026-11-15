@@ -55,8 +55,10 @@ as `<name>-1` and keeps the old one), and a missing bridge then shows up only li
 ## 2. Split into slides
 
 - **1 or 2 lines per slide**, UA and EN lines matching each other. Long lines → their own slide.
-- Layout is chosen per slide: **2 UA lines → "X2" layout** (tall black bar),
-  **1 UA line → "X1" layout** (short bar).
+- Layout is **one for the whole song**, so the bar never changes height (and jumps) while
+  slides are switched live: if **any** slide has 2 lines (UA or EN) → **every** slide gets
+  the "X2" layout (tall black bar); only if all slides are 1-line → all "X1" (short bar).
+  `build_song.py` does this automatically.
 - Repeats ("Chorus x2") are **not** duplicated — each section is one group; the operator
   replays it live.
 - Group names: use standard English names so colors are consistent:
@@ -88,8 +90,8 @@ python3 scripts/build_song.py <tmp>/spec.json "<tmp>/<title>_x2.pro"
 python3 scripts/inspect_song.py "<tmp>/<title>_x2.pro"
 ```
 
-Check the inspect output: every slide's UA/EN text is right, `[X1]`/`[X2]` matches the line
-count, no `MISSING` or `duplicate slide ids` warning.
+Check the inspect output: every slide's UA/EN text is right, all slides are `[X2]` if any slide
+has 2 lines (else all `[X1]`), no `MISSING` or `duplicate slide ids` warning.
 
 ## 4. Import into ProPresenter
 
