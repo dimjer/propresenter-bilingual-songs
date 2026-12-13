@@ -19,6 +19,8 @@ You give the lyrics, you get a ready `.pro` file in your ProPresenter library:
   **2 lines**, every slide gets the tall bar (layout **X2**); if all slides are **1 line**,
   all get the short bar (layout **X1**) — chosen automatically;
 - sections become ProPresenter groups (`Verse 1`, `Chorus`, `Bridge`, …) with consistent colors;
+- a second style, **big** (`--style big`): big words with no bar, no outline and no text
+  background, saved as a separate song `<title>_x2 no bg`; lines too wide for the screen are flagged;
 - slide previews and live output work right away.
 
 There's no official way to generate ProPresenter 7 files. This project works on the real
@@ -96,6 +98,8 @@ Write the song as JSON (see [`examples/example_song.json`](examples/example_song
 ```bash
 python3 skill/new-x2-song/scripts/build_song.py examples/example_song.json "Example Song_x2.pro"
 python3 skill/new-x2-song/scripts/inspect_song.py "Example Song_x2.pro"
+# big words, no bar:
+python3 skill/new-x2-song/scripts/build_song.py --style big examples/example_song.json "Example Song_x2 no bg.pro"
 ```
 
 Then in ProPresenter: **File → Import → File…**, choose the `.pro`, pick your library. Or run
@@ -178,6 +182,8 @@ song. Still, back up your library first.
 - одна висота плашки на всю пісню, щоб вона не стрибала між слайдами: якщо хоч один слайд
   має **2 рядки** — усі слайди з високою плашкою (макет **X2**), якщо всі по **1 рядку** — усі з низькою (**X1**);
 - частини пісні стають групами ProPresenter (`Verse 1`, `Chorus`, `Bridge`…) з однаковими кольорами;
+- другий стиль **big** (`--style big`): великі слова без плашки, обведення і фону тексту, окремою
+  піснею `<назва>_x2 no bg`; задовгі для екрана рядки скрипт показує, щоб їх розбити;
 - прев'ю слайдів і вивід на екран працюють одразу.
 
 ### Потрібно
@@ -234,6 +240,8 @@ python3 skill/new-x2-song/scripts/build_song.py examples/example_song.json "Exam
 для медиа-служения церкви: вставляете текст и перевод — получаете готовую песню `.pro` с
 группами (куплет, припев, бридж) и правильной раскладкой: если хоть один слайд в 2 строки — вся песня на макете X2, если все
 слайды в 1 строку — вся на X1 (плашка не дёргается при переключении).
+Есть и второй стиль, **big** (`--style big`): большие слова без плашки, обводки и фона текста,
+отдельной песней `<название>_x2 no bg`; слишком длинные для экрана строки скрипт подсвечивает.
 Установка — как в разделе «Option A» выше: папку `skill/new-x2-song/` скопировать в
 `.claude/skills/` внутри библиотеки ProPresenter.
 
@@ -261,6 +269,8 @@ en de Engelse vertaling, automatisch gemaakt van gewone songteksten. Een Claude 
 Python-script voor het mediateam van de kerk: plak de tekst en de vertaling en krijg een kant-en-klaar
 `.pro`-lied met groepen (couplet, refrein, brug) en één lay-out voor het hele lied: heeft één dia 2 regels, dan krijgen alle dia's de hoge
 balk (X2), anders allemaal de lage (X1) — zo verspringt de balk niet tijdens het wisselen.
+Tweede stijl **big** (`--style big`): grote woorden zonder balk, rand of tekstachtergrond, als apart
+lied `<titel>_x2 no bg`; te brede regels worden gemeld.
 Installatie: zie "Option A" hierboven. Nieuwere ProPresenter-versies bewaren liederen in een
 interne database; de skill importeert ze via **Bestand → Importeren**, vergelijkt de inhoud met
 de bron en vervangt een verouderd lied. Maak eerst een back-up van je bibliotheek.

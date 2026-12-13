@@ -50,4 +50,5 @@ def rtf_text(r):
     m=re.search(r'\\(?:uc0|strokec3) ?(.*)\}\s*$',s,re.S)
     body=m.group(1) if m else s
     body=re.sub(r'\\u(\d+) ?',lambda m:chr(int(m.group(1))),body)
+    body=re.sub(r"\\'([0-9a-fA-F]{2})",lambda m:bytes([int(m.group(1),16)]).decode('cp1252','replace'),body)
     return body.replace('\\\n',' / ')

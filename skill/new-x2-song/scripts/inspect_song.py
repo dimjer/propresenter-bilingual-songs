@@ -26,6 +26,7 @@ def text(rtf):
     body = re.sub(r'^(?:\\(?!u\d)[A-Za-z]+-?\d* ?\n?)+', '', body)
     body = re.sub(r'\\uc0', '', body)
     body = re.sub(r'\\u(\d+) ?', lambda m: chr(int(m.group(1))), body)
+    body = re.sub(r"\\'([0-9a-fA-F]{2})", lambda m: bytes([int(m.group(1), 16)]).decode('cp1252', 'replace'), body)
     return [l for l in body.split('\\\n')] if body.strip() else []
 
 
@@ -50,9 +51,12 @@ def main(path):
                 print('   MISSING cue', u)
                 continue
             slide_ids.append(get_path(c, BASE + [(7, 0), (1, 0)]))
-            bd = get_path(c, BASE + [(1, 2), (1, 0), (3, 0)])
-            h = struct.unpack('<d', get_path(bd, [(2, 0), (2, 0)]))[0]
-            lay = 'X2' if h > 250 else 'X1'
+            try:
+                bd = get_path(c, BASE + [(1, 2), (1, 0), (3, 0)])
+                h = struct.unpack('<d', get_path(bd, [(2, 0), (2, 0)]))[0]
+                lay = 'X2' if h > 250 else 'X1'
+            except KeyError:
+                lay = 'noBG'  # no bar layer (make_nobg.py variant)
             el = lambda L: get_path(c, BASE + [(1, L), (1, 0), (13, 0), (5, 0)])
             print('  [%s]%s UA: %s' % (lay, label(c), ' / '.join(text(el(1)))))
             print('          EN: %s' % ' / '.join(text(el(0))))

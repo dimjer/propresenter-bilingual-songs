@@ -1,6 +1,6 @@
 ---
 name: new-x2-song
-description: Create or update a bilingual (Ukrainian + English) ProPresenter 7 song ("<title>_x2") from lyrics and import it into ProPresenter — use when the user asks to add/write/make a song ("запиши пісню", "створи пісню", "запиши песню", "новая песня", "add a song"), gives lyrics files (docx etc.), asks whether a song in ProPresenter matches its lyrics, or to inspect an _x2 .pro file's slides and text.
+description: Create or update a bilingual (Ukrainian + English) ProPresenter 7 song ("<title>_x2") from lyrics and import it into ProPresenter — use when the user asks to add/write/make a song ("запиши пісню", "створи пісню", "запиши песню", "новая песня", "add a song"), gives lyrics files (docx etc.), asks whether a song in ProPresenter matches its lyrics, wants the big-text "no bg" style (no bar, "без плашки", "big words"), or to inspect an _x2 .pro file's slides and text.
 ---
 
 # New bilingual `_x2` song
@@ -127,6 +127,26 @@ has 2 lines (else all `[X1]`), no `MISSING` or `duplicate slide ids` warning.
 `library_song.py` and `import_song.py` run themselves in `.venv` in this skill folder, created
 on first run with `loro` (reads the database) and `pyobjc-framework-ApplicationServices`
 (drives the UI); see `scripts/_env.py`.
+
+## Styles: `bar` (default) and `big`
+
+- **bar** — primary language on a black bar, English below (X1/X2 rule above).
+- **big** — big words, no bar, no outline, transparent text background (primary 100 pt,
+  English 75 pt). Ask for it as "no bg" / "big words" / "no bar". Saved as a separate song
+  `<title>_x2 no bg`; the bar version is not touched.
+
+```bash
+python3 scripts/build_song.py --style big spec.json "<title>_x2 no bg.pro"
+# or "style": "big" in the spec; convert a built bar file: scripts/make_nobg.py in.pro out.pro "<name>"
+```
+- Text is not auto-shrunk, so the build prints `!! big style: ... px wide` for lines wider than
+  1750 px (measured with the Stolzl Medium font if installed and Pillow is available). Split each
+  such line into 2 lines at a natural pause in a copy of the spec, rebuild, and `--compare` against
+  that copy. Don't add slides.
+- `inspect_song.py` shows these slides as `[noBG]`.
+- Geometry (y/height, width 1920): primary 1 line 465.5/150, 2 lines 390.5/300; English 1 line
+  850.1/116, 2 lines 793.1/230. Smaller boxes clip the letters; the RTF highlight colour must
+  have alpha 0 (`\cssrgb\c0\c0\c0\c0`) or a black background stays behind the text.
 
 ## How the file works (for debugging)
 

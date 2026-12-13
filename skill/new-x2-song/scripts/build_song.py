@@ -1,8 +1,11 @@
 """Build a new bilingual _x2 ProPresenter song file from a JSON spec.
 
-Usage: python3 build_song.py spec.json out.pro
+Usage: python3 build_song.py [--style big] spec.json out.pro
 
 The document title is set to "<title>_x2"; name the file "<title>_x2.pro".
+--style big (or "style": "big" in the spec): no black bar, no outline, big text
+(UA 100 / EN 75 pt); title "<title>_x2 no bg", file "<title>_x2 no bg.pro". Lines too wide
+for the screen at that size are listed as warnings: split them in the spec (see make_nobg.py).
 
 Spec:
 {
@@ -75,8 +78,10 @@ def rtf_body(lines, ua):
     return text
 
 
-def main(spec_path, out_path):
+def main(spec_path, out_path, style=None):
     spec = json.load(open(spec_path, encoding='utf-8'))
+    style = style or spec.get('style', 'bar')
+    assert style in ('bar', 'big'), style
     tpl_bytes = open(os.path.join(TPL, 'x2_template.tpl'), 'rb').read()
     tpl_top = parse(tpl_bytes)
     tpl_cue = [r for f, w, r in tpl_top if f == 13][0]
@@ -135,10 +140,25 @@ def main(spec_path, out_path):
         if f == 9:  # groups and cues go right after field 9, as in real files
             top += [(12, 2, g) for g in groups] + [(13, 2, c) for c in cues]
     out = serialize(top)
+    if style == 'big':
+        import make_nobg
+        out = make_nobg.convert(out, spec['title'] + '_x2' + make_nobg.SUFFIX)
+        wide = make_nobg.long_lines(spec)
+        if wide is None:
+            print('!! big style: could not measure line widths (no Stolzl font or PIL) - check by eye')
+        for px, lang, line in wide or []:
+            print('!! big style: %s line is %d px wide (max %d), will wrap - split it: %s'
+                  % (lang.upper(), px, make_nobg.MAX_WIDTH, line))
     assert serialize(parse(out)) == out
     open(out_path, 'wb').write(out)
-    print('wrote %s: %d groups, %d slides' % (out_path, len(groups), len(cues)))
+    print('wrote %s: %d groups, %d slides, style %s' % (out_path, len(groups), len(cues), style))
 
 
 if __name__ == '__main__':
-    main(sys.argv[1], sys.argv[2])
+    args = sys.argv[1:]
+    st = None
+    if '--style' in args:
+        i = args.index('--style')
+        st = args[i + 1]
+        del args[i:i + 2]
+    main(args[0], args[1], st)
