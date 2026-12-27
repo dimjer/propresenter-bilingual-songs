@@ -26,6 +26,7 @@ import unicodedata
 
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
 from _env import DB, LIBRARY, ensure_venv  # noqa: E402
+from check_artifacts import check_path  # noqa: E402
 
 ensure_venv(__file__)
 import ApplicationServices as AX  # noqa: E402
@@ -320,6 +321,11 @@ def main():
     for p in files:
         if not os.path.isfile(p):
             sys.exit(f'No such file: {p}')
+    # Hard rule: no import with text artifacts; one bad file stops the whole batch
+    bad = {p: probs for p in files if (probs := check_path(p))}
+    if bad:
+        sys.exit('ARTIFACTS found, nothing imported:\n' + '\n'.join(
+            f'{os.path.basename(p)}\n  ' + '\n  '.join(probs) for p, probs in bad.items()))
     ensure_running()
     for p in files:
         print(f'OK {install(p, replace)}')

@@ -21,6 +21,8 @@ You give the lyrics, you get a ready `.pro` file in your ProPresenter library:
 - sections become ProPresenter groups (`Verse 1`, `Chorus`, `Bridge`, …) with consistent colors;
 - a second style, **big** (`--style big`): big words with no bar, no outline and no text
   background, saved as a separate song `<title>_x2 no bg`; lines too wide for the screen are flagged;
+- an **artifact check** blocks the build and the import if the text has broken characters
+  (`â€“` instead of `–`), invisible symbols, markup leftovers or mixed Latin/Cyrillic letters;
 - slide previews and live output work right away.
 
 There's no official way to generate ProPresenter 7 files. This project works on the real
@@ -102,6 +104,9 @@ python3 skill/new-x2-song/scripts/inspect_song.py "Example Song_x2.pro"
 python3 skill/new-x2-song/scripts/build_song.py --style big examples/example_song.json "Example Song_x2 no bg.pro"
 ```
 
+To look for broken characters in songs already in ProPresenter (read-only, skill placed inside your
+library folder): `python3 skill/new-x2-song/scripts/check_artifacts.py --library`.
+
 Then in ProPresenter: **File → Import → File…**, choose the `.pro`, pick your library. Or run
 `python3 skill/new-x2-song/scripts/import_song.py "Example Song_x2.pro"` with the skill placed
 inside your library folder (see Option A), so it knows which library to use.
@@ -150,7 +155,8 @@ With this project you write the song once as JSON (or just paste lyrics and tran
 Claude) and get a `.pro` file with both languages on every slide, ready to open.
 
 **Does it work with other languages (Spanish, Russian, Dutch, …)?**
-Yes. "UA" is simply the primary language and "EN" the secondary one — any pair works.
+Yes. "UA" is simply the primary language and "EN" the secondary one — any pair works. If your
+secondary language is written in Cyrillic, remove the `EN_ONLY` rule in `check_artifacts.py`.
 
 **Do I need Claude?** No. Claude Code makes it conversational ("add this song"), but the
 Python scripts work on their own with no extra packages.
@@ -184,6 +190,8 @@ song. Still, back up your library first.
 - частини пісні стають групами ProPresenter (`Verse 1`, `Chorus`, `Bridge`…) з однаковими кольорами;
 - другий стиль **big** (`--style big`): великі слова без плашки, обведення і фону тексту, окремою
   піснею `<назва>_x2 no bg`; задовгі для екрана рядки скрипт показує, щоб їх розбити;
+- **перевірка артефактів** зупиняє збірку й імпорт, якщо в тексті є биті символи (`â€“` замість `–`),
+  невидимі знаки, залишки розмітки або латинські літери в українських словах;
 - прев'ю слайдів і вивід на екран працюють одразу.
 
 ### Потрібно
@@ -242,6 +250,8 @@ python3 skill/new-x2-song/scripts/build_song.py examples/example_song.json "Exam
 слайды в 1 строку — вся на X1 (плашка не дёргается при переключении).
 Есть и второй стиль, **big** (`--style big`): большие слова без плашки, обводки и фона текста,
 отдельной песней `<название>_x2 no bg`; слишком длинные для экрана строки скрипт подсвечивает.
+Перед сборкой и импортом текст проверяется на артефакты (`â€“` вместо `–`, невидимые символы, латиница
+внутри кириллических слов); если что-то найдено, импорта не будет.
 Установка — как в разделе «Option A» выше: папку `skill/new-x2-song/` скопировать в
 `.claude/skills/` внутри библиотеки ProPresenter.
 
@@ -271,6 +281,7 @@ Python-script voor het mediateam van de kerk: plak de tekst en de vertaling en k
 balk (X2), anders allemaal de lage (X1) — zo verspringt de balk niet tijdens het wisselen.
 Tweede stijl **big** (`--style big`): grote woorden zonder balk, rand of tekstachtergrond, als apart
 lied `<titel>_x2 no bg`; te brede regels worden gemeld.
+Kapotte tekens (`â€“` in plaats van `–`) en onzichtbare symbolen worden vóór het importeren gevonden en blokkeren de import.
 Installatie: zie "Option A" hierboven. Nieuwere ProPresenter-versies bewaren liederen in een
 interne database; de skill importeert ze via **Bestand → Importeren**, vergelijkt de inhoud met
 de bron en vervangt een verouderd lied. Maak eerst een back-up van je bibliotheek.

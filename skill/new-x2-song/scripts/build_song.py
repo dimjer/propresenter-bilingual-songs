@@ -25,10 +25,12 @@ import json
 import os
 import re
 import sys
+import unicodedata
 import uuid
 
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
 from pbio import parse, serialize, get_path, set_path
+from check_artifacts import check_groups, check_pro
 
 HERE = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
 TPL = os.path.join(HERE, 'templates')
@@ -72,14 +74,19 @@ def rtf_header(rtf, ua):
 
 
 def rtf_body(lines, ua):
-    text = '\\\n'.join(lines)
-    if ua:
-        text = ''.join(ch if ord(ch) < 128 else '\\u%d ' % ord(ch) for ch in text)
-    return text
+    # Everything non-ASCII must be escaped in EN too: raw UTF-8 shows as "â€“" on screen
+    text = unicodedata.normalize('NFC', '\\\n'.join(lines))
+    esc = ''.join(ch if ord(ch) < 128 else '\\u%d ' % ord(ch) for ch in text)
+    if ua:  # the header ends with \\uc0; a digit right after it would join the number
+        return ' ' + esc if esc[:1].isdigit() else esc
+    return esc if esc == text else '\\uc0 ' + esc
 
 
 def main(spec_path, out_path, style=None):
     spec = json.load(open(spec_path, encoding='utf-8'))
+    problems = check_groups(spec['groups'])
+    if problems:
+        sys.exit('ARTIFACTS in the spec, nothing built:\n  ' + '\n  '.join(problems))
     style = style or spec.get('style', 'bar')
     assert style in ('bar', 'big'), style
     tpl_bytes = open(os.path.join(TPL, 'x2_template.tpl'), 'rb').read()
@@ -150,6 +157,9 @@ def main(spec_path, out_path, style=None):
             print('!! big style: %s line is %d px wide (max %d), will wrap - split it: %s'
                   % (lang.upper(), px, make_nobg.MAX_WIDTH, line))
     assert serialize(parse(out)) == out
+    problems = check_pro(out)
+    if problems:
+        sys.exit('ARTIFACTS in the built song, nothing written:\n  ' + '\n  '.join(problems))
     open(out_path, 'wb').write(out)
     print('wrote %s: %d groups, %d slides, style %s' % (out_path, len(groups), len(cues), style))
 

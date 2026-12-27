@@ -13,21 +13,50 @@ from pbio import parse, get_path
 BASE = [(10, 0), (23, 0), (2, 0), (1, 0)]
 
 
+TOKEN = re.compile(r"\\'([0-9a-fA-F]{2})|\\([A-Za-z]+)(-?\d+)? ?|\\([^A-Za-z])|([{}])|([^\\{}]+)", re.S)
+SKIP = {'fonttbl', 'colortbl', 'stylesheet', 'info', 'pict', 'listtable', 'listoverridetable'}
+
+
 def text(rtf):
-    s = rtf.decode('utf-8', 'replace')
-    if '{\\fonttbl}' in s:
-        return []
-    if '\\uc0' in s:
-        body = s.split('\\uc0', 1)[1]
-    else:
-        m = re.search(r'\\cb3 (?:\\outl0\\strokewidth-60 \\strokec3 )?(.*)$', s, re.S)
-        body = m.group(1) if m else ''
-    body = re.sub(r'\}\s*$', '', body)
-    body = re.sub(r'^(?:\\(?!u\d)[A-Za-z]+-?\d* ?\n?)+', '', body)
-    body = re.sub(r'\\uc0', '', body)
-    body = re.sub(r'\\u(\d+) ?', lambda m: chr(int(m.group(1))), body)
-    body = re.sub(r"\\'([0-9a-fA-F]{2})", lambda m: bytes([int(m.group(1), 16)]).decode('cp1252', 'replace'), body)
-    return [l for l in body.split('\\\n')] if body.strip() else []
+    """Lines of an RTF body as ProPresenter shows them.
+
+    Raw non-ASCII bytes are cp1252 for ProPresenter; decoding them as UTF-8 here hid the
+    "â€“" bug of 2026-12-27.
+    """
+    out, stack, skip, uc, drop = [], [], False, 1, 0
+    for m in TOKEN.finditer(rtf.decode('cp1252', 'replace')):
+        hexa, word, num, sym, brace, plain = m.groups()
+        if brace == '{':
+            stack.append((skip, uc))
+            continue
+        if brace == '}':
+            if stack:
+                skip, uc = stack.pop()
+            continue
+        if word in SKIP or sym == '*':
+            skip = True
+        if word == 'uc':
+            uc = int(num or 1)
+        if skip:
+            continue
+        if word == 'u' and num:
+            out.append((int(num) & 0xffff).to_bytes(2, 'little').decode('utf-16-le', 'surrogatepass'))
+            drop = uc  # that many fallback characters follow \uN
+            continue
+        if hexa:
+            ch = bytes([int(hexa, 16)]).decode('cp1252', 'replace')
+        elif word:
+            ch = {'line': '\n', 'par': '\n', 'tab': ' '}.get(word, '')
+        elif sym:
+            ch = {'\n': '\n', '\r': '\n', '~': '\u00a0', '_': '-'}.get(sym, sym)
+        else:
+            ch = plain.replace('\r', '').replace('\n', '')
+        if drop and (hexa or plain):
+            n = min(drop, len(ch))
+            ch, drop = ch[n:], drop - n
+        out.append(ch)
+    body = ''.join(out).encode('utf-16-le', 'surrogatepass').decode('utf-16-le', 'replace')
+    return body.split('\n') if body.strip() else []
 
 
 def label(c):

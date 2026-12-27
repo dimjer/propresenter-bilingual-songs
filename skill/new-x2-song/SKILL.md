@@ -46,6 +46,23 @@ as `<name>-1` and keeps the old one), and a missing bridge then shows up only li
 `library_song.py "<name>"` alone prints the song as ProPresenter has it now.
 `inspect_song.py` reads `.pro` files on disk (your builds), not what ProPresenter shows.
 
+## 0a. HARD RULE: look for artifacts before every import
+
+**Nothing is imported until the artifact check is clean. No exceptions, no bypass.**
+
+```bash
+python3 scripts/check_artifacts.py <tmp>/spec.json "<library>/Импорт/<file>.pro"   # must say: with artifacts 0
+python3 scripts/check_artifacts.py --library "<name>"                             # again after the import
+```
+
+- It finds: broken encoding (`â€“` instead of `–`), U+FFFD, invisible characters, RTF/HTML
+  leftovers, Latin letters inside Cyrillic words, Cyrillic in EN lines.
+- `build_song.py` and `import_song.py` run it themselves and stop. Don't work around that: fix
+  the spec (or the script, if the source text is right) and rebuild.
+- Also read every line of the `inspect_song.py` output: the script can't know typos, chords,
+  "x2" marks or section labels left in the lyrics.
+- `--library` without a name checks every song in this library (read-only).
+
 ## 1. Get the lyrics
 
 - Use the lyrics the user gives (UA and EN). If EN is missing, ask whether to translate it
@@ -161,7 +178,8 @@ python3 scripts/build_song.py --style big spec.json "<title>_x2 no bg.pro"
   `10/23/2/1/1[i]/1` layer i: 0 = EN text, 1 = UA text, 2 = black bar rectangle.
   In a layer element: `1/1` element id (EN/UA ids are shared by all slides; the bar id is the
   theme's X1 or X2 id), `3` bounds, `13/5` RTF.
-- RTF: EN body is plain ASCII; UA body escapes every non-ASCII char as `\uNNNN ` (decimal,
+- RTF: both EN and UA must be pure ASCII bytes (ProPresenter reads raw bytes as cp1252, so a raw
+  UTF-8 `–` or `’` becomes `â€“`); every non-ASCII char is escaped as `\uNNNN ` (decimal,
   trailing space). Two lines are joined with a backslash + newline (`"\\\n"`).
 - Layout geometry on a 1920×1080 canvas (Y / height): X1 — EN 859.6/97, UA 483.5/113,
   bar 439.3/201.4; X2 — EN 812.6/191, UA 428.5/223, bar 393.1/293.8.
